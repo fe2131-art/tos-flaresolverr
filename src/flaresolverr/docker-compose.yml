@@ -1,0 +1,103 @@
+# ============================================================
+# FlareSolverr v3.5.2 for TOS 7 (#1117)
+# - Upstream: https://github.com/FlareSolverr/FlareSolverr
+#   (MIT, see upstream-LICENSE.txt).
+# - Image: flaresolverr/flaresolverr:v3.5.2 on Docker Hub.
+#   Measured via the Hub + registry APIs on 2026-12-29: amd64
+#   292,147,560 B
+#   sha256:4ad0ed7de64622f9823594bf7bc237149158fca881f875aafbdd8456f6467134,
+#   arm64 297,294,247 B
+#   sha256:91c0774e7d634f8b55a69d5027fa13a7fcad9b59b420efb286364fc8236634f1;
+#   manifest index sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767.
+#   The version tag v3.5.2 is pinned; latest is prohibited.
+#   The image is published by the author itself: the repo CI
+#   (release-docker.yml) builds and pushes it to Docker Hub
+#   and GHCR on version tags, and the README links the Hub
+#   page (Docker Hub badge + "DockerHub =>" line). F10 author
+#   check done in the pool record, CI confirmed here.
+# - License: MIT per the upstream repo SPDX and the v3.5.2
+#   tag LICENSE (identical to master; sha256 c1e8bd07...).
+# - Single container, one published port: API on 8191 inside,
+#   19732 on the NAS. The image also exposes 8192, but that is
+#   the Prometheus exporter port and the exporter is disabled
+#   by default (PROMETHEUS_ENABLED=false), so 8192 is not
+#   published and nothing listens there.
+# - Data: the image declares a /config volume, but the app
+#   itself never reads or writes /config unless LOG_FILE is
+#   set (it is not set here), so there is no persistent data
+#   to keep. Sessions live only in memory and are lost on
+#   restart; the browser profile is a temp dir under /tmp and
+#   is removed when the driver quits. The volume is mapped so
+#   the TOS app data folder owns /config as the image expects.
+# - Non-root: the stock entrypoint is dumb-init + python, and
+#   the image already runs as its dedicated non-root user
+#   flaresolverr (USER flaresolverr in the Dockerfile; no -u
+#   or -g, so the numeric uid/gid come from the build-time
+#   useradd and are recorded by the boot check from
+#   /etc/passwd). No wrapper, no entrypoint change: this
+#   package only declares user "flaresolverr" explicitly.
+#   No capabilities are added, no privileged, no host network.
+# - Secrets (F10): no literal secret is baked into this file.
+#   There is no authentication at all in the app (no API key,
+#   no default credential, no password file). The proxy
+#   username/password env vars are outbound-only (FlareSolverr
+#   authenticating to a proxy) and are not set here.
+# - Auth posture (S4): unauthenticated by design. Anyone who
+#   can reach port 19732 can ask this server to fetch any URL,
+#   including addresses on the local network -- that is what
+#   the tool is for. Keep it on a trusted LAN only and never
+#   expose it directly to the internet (upstream README warns
+#   the same: "DO NOT expose FlareSolverr to the internet, as
+#   it can be abused."). Disclosed in all 26 langs.
+# - External connections (C8, verified true against upstream
+#   v3.5.2 source): no telemetry, no update check, no version
+#   check. Outbound traffic happens only when a caller asks
+#   POST /v1 to fetch a URL (request.get / request.post), or
+#   through a proxy the caller configures. Chromium itself may
+#   contact browser-vendor services in the background; that is
+#   browser behaviour, not configured here. Plain HTTP by
+#   design; trusted LAN only.
+# - LOG_FILE trap: the upstream compose sets
+#   LOG_FILE=${LOG_FILE:-none}, but the string "none" is
+#   truthy, so the app would create a file /app/none and log
+#   into it. LOG_FILE is NOT set here (logs go to stdout).
+#   CAPTCHA_SOLVER and TEST_URL appear in the README but are
+#   not referenced by the v3.5.2 source, so they are not set.
+#   HEADLESS defaults to true (Xvfb + headless=new) and is
+#   left unset.
+# - /tmp is intentionally NOT bind-mounted: Chrome temp
+#   profiles and the Xvfb socket live in the container /tmp,
+#   which must stay writable for the stock user.
+# ============================================================
+version: "3.8"
+
+services:
+  __APP_ID__:
+    image: flaresolverr/flaresolverr:v3.5.2
+    container_name: __APP_ID__
+    restart: unless-stopped
+    user: "flaresolverr"
+    environment:
+      - TZ=UTC
+      - LOG_LEVEL=info
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/config:/config
+    ports:
+      - "19732:8191"
+    # Healthcheck: the image ships no HEALTHCHECK, so probe
+    # the dedicated health endpoint (200 {"status": "ok"},
+    # no browser launch). Provisional: the boot check confirms
+    # GET /health answers 200 and measures the first-start
+    # time (startup launches a browser once to read the user
+    # agent, so start_period is 120s for now).
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://127.0.0.1:8191/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+x-app-meta:
+  web:
+    port: 19732
+    protocol: http
