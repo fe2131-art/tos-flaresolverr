@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- FlareSolverr: a flame over a solved checkmark. Self-drawn, no trademark. -->
+  <path d="M32 6 C38 16 48 20 48 34 A16 16 0 0 1 16 34 C16 26 22 22 24 16 C26 20 28 21 30 21 C29 15 30 10 32 6 Z" fill="#f07818" stroke="#7a3403" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M32 26 C35 30 38 32 38 37 A6 6 0 0 1 26 37 C26 32 29 30 32 26 Z" fill="#f6c453" stroke="#7a3403" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M22 48 L28 54 L42 40" fill="none" stroke="#1e7d32" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
